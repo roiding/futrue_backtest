@@ -1,0 +1,4 @@
+tqsdk
+pandas
+pyarrow==15.0.2
+python-dotenv
