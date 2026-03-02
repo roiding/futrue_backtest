@@ -88,6 +88,7 @@ class DataManager:
         start_date: str | pd.Timestamp = None,
         end_date: str | pd.Timestamp = None,
         client: TqClient = None,
+        min_bars: int = 0,
     ) -> pd.DataFrame:
         """获取K线数据，优先使用本地缓存。
 
@@ -97,6 +98,7 @@ class DataManager:
             start_date: 起始日期（含），如 "2024-01-01"
             end_date: 结束日期（含），如 "2024-12-31"
             client: TqClient 实例，为 None 时仅读本地缓存
+            min_bars: 最少需要的K线数量，缓存不足时触发拉取
 
         Returns:
             按日期范围筛选后的 DataFrame
@@ -104,7 +106,7 @@ class DataManager:
         path = self._kline_path(symbol, duration_seconds)
         cached = _read_parquet(path)
 
-        need_fetch = self._need_fetch(cached, start_date, end_date)
+        need_fetch = self._need_fetch(cached, start_date, end_date, min_bars)
 
         if need_fetch and client is not None:
             logger.info("从 tqsdk 拉取K线: %s %ds", symbol, duration_seconds)
@@ -222,9 +224,13 @@ class DataManager:
     # -------------------------------------------------------------------------
 
     @staticmethod
-    def _need_fetch(cached: pd.DataFrame | None, start_date, end_date) -> bool:
+    def _need_fetch(cached: pd.DataFrame | None, start_date, end_date,
+                    min_bars: int = 0) -> bool:
         """判断是否需要从 tqsdk 拉取数据。"""
         if cached is None or cached.empty:
+            return True
+        # 缓存条数不足
+        if min_bars > 0 and len(cached) < min_bars:
             return True
         if start_date is None and end_date is None:
             return False
